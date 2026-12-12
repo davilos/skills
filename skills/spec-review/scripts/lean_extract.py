@@ -4,7 +4,8 @@
 This is the mechanical part of the page: the text of each section, tables, lists,
 mermaid blocks, the `## Criteria` slices with their numbered criteria (with the examples
 listed under each one), and the lines under the title: `**Approved**:`, and from tlc-spec-lean 3.x
-`**Settled mid-build:**`, `**Review:**` and `**Fix pass:**` (`**Status**:` in older plans). A
+`**Settled mid-build:**`, `**Review:**`, `**Fix pass:**` and (3.4) `**Break the plan:**`
+(`**Status**:` in older plans). A
 section with no content or only `None - <why>` comes out with
 `empty: true`: there is nothing in it to validate. Nothing else here interprets the
 plan; whatever requires reading the code (Where / Why / Proof, Flow paths, Impact
@@ -28,6 +29,7 @@ HEADER_LINES = {
     "Settled mid-build": "settled",
     "Review": "review_line",
     "Fix pass": "fix_pass",
+    "Break the plan": "break_line",
     "Status": "status",
 }
 HEADER_RE = re.compile(r"\*\*(" + "|".join(map(re.escape, HEADER_LINES)) + r")(?::\*\*|\*\*:)\s*(.*)$")

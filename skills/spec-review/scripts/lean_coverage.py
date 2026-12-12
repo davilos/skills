@@ -10,7 +10,7 @@ title), each tagged with the section it belongs to, and checks at both ends:
 
 Labels the page renders differently are left out as labels, but their content is
 kept: the lines under the title (`**Approved**:`, `**Settled mid-build:**`, `**Review:**`,
-`**Fix pass:**`, `**Status**:`), `**Acceptance Criteria**`, `**Independent test:**`,
+`**Fix pass:**`, `**Break the plan:**`, `**Status**:`), `**Acceptance Criteria**`, `**Independent test:**`,
 `**Open questions:**` and the `#`/`##`/`###` of headings.
 """
 from __future__ import annotations
