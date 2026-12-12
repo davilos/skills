@@ -179,6 +179,26 @@ def row_keys(page: dict, info: dict) -> dict[str, list[dict]]:
                 continue
             if b["type"] == "h":
                 under = b["text"]
+            if b["type"] in ("ol", "ul"):
+                # Each item goes to the first rule that takes it, so one list can mix criteria that start
+                # with their ID (tlc-spec-driven 5.x) and bare EARS ones (older specs).
+                lrules = [r for r in mine if r["kind"] == "li" and b["type"] == r.get("list", b["type"])]
+                for ii, it in enumerate(b["items"]):
+                    for rule in lrules:
+                        um = re.search(rule["under"], under or "") if rule.get("under") else None
+                        if (rule.get("under") and not um) or not (im := re.search(rule["text"], it["text"])):
+                            continue
+                        n += 1
+                        k = rule.get("cite", "")
+                        seen[k] = seen.get(k, 0) + 1
+                        units.append({"key": f"row:{s['id']}:{n}", "n": n, "b": bi, "kind": "li", "i": ii,
+                                      "cite": _cite(k, under=um.group(1) if um else "", n=it.get("n", ii + 1),
+                                                    i=seen[k], section=s["name"],
+                                                    **{"1": im.group(1) if im.groups() else im[0]})})
+                        if rule.get("ac"):
+                            units[-1]["ac"] = True
+                        break
+                continue
             for rule in mine:
                 if rule["kind"] == "h" and b["type"] == "h" and (m := re.search(rule["text"], b["text"])):
                     n += 1
@@ -188,21 +208,6 @@ def row_keys(page: dict, info: dict) -> dict[str, list[dict]]:
                     n += 1
                     units.append({"key": f"row:{s['id']}:{n}", "n": n, "b": bi, "kind": "p",
                                   "cite": _cite(rule["cite"], **{"1": m.group(1) if m.groups() else m[0]})})
-                elif rule["kind"] == "li" and b["type"] == rule.get("list", b["type"]) and b["type"] in ("ol", "ul"):
-                    um = re.search(rule["under"], under or "") if rule.get("under") else None
-                    if rule.get("under") and not um:
-                        continue
-                    for ii, it in enumerate(b["items"]):
-                        if not re.search(rule["text"], it["text"]):
-                            continue
-                        n += 1
-                        k = rule.get("cite", "")
-                        seen[k] = seen.get(k, 0) + 1
-                        units.append({"key": f"row:{s['id']}:{n}", "n": n, "b": bi, "kind": "li", "i": ii,
-                                      "cite": _cite(k, under=um.group(1) if um else "", n=it.get("n", ii + 1),
-                                                    i=seen[k], section=s["name"])})
-                        if rule.get("ac"):
-                            units[-1]["ac"] = True
                 else:
                     continue
                 break
@@ -290,32 +295,62 @@ def ac_review(page: dict, info: dict, st: dict, now: dict[str, str]) -> tuple[di
     return data, nxt
 
 
+ID_RANGE = re.compile(r"(?<![\w-])([A-Z][A-Z0-9]*)-(\d+)\s*(?:\.\.|\u2013|to)\s*(?:\1-)?(\d+)(?![\w-])")
+
+
+def with_ranges(text: str) -> str:
+    """The text plus every ID a range writes: a slice closing `BILL-04..06` (also `BILL-04–06`,
+    `BILL-04 to BILL-06`) cites BILL-05 too, as tlc-spec-driven's validate_tasks.py reads it."""
+    extra = []
+    for m in ID_RANGE.finditer(text):
+        lo, hi, width = int(m[2]), int(m[3]), len(m[2])
+        if lo < hi <= lo + 200:
+            extra += [f"{m[1]}-{k:0{width}d}" for k in range(lo + 1, hi + 1)]
+    return text + (" " + " ".join(extra) if extra else "")
+
+
 def xrefs(page: dict, info: dict, units: dict) -> tuple[dict, dict]:
-    """IDs the text uses (`T1`, `C2`, `LEMB-01`, `P1`) → the element they name, and for each
+    """IDs the text uses (`T1`, `S1`, `C2`, `LEMB-01`, `N1`, `P1`) → the element they name, and for each
     requirement ID the units that cite it. Only IDs the documents define; nothing is invented."""
     _, id_rules, covers = _item_rules(info)
     if not id_rules:
         return {}, {}
-    where: dict[str, str] = {}
-    seen: dict[str, int] = {}  # an ID defined twice (two "P1" stories) is ambiguous: it gets no link
     unit_at = {(sid, u["b"], u.get("r"), u.get("i")): u for sid, us in units.items() for u in us}
-    for s in page["sections"]:
-        for rule in id_rules:
-            if not _rule_applies(rule, s):
-                continue
-            for bi, b in enumerate(s["blocks"]):
-                if rule["kind"] in ("h", "p") and b["type"] == rule["kind"] and (m := re.search(rule["text"], b["text"])):
-                    u = unit_at.get((s["id"], bi, None, None))
-                    seen[m.group(1)] = seen.get(m.group(1), 0) + 1
-                    where.setdefault(m.group(1), f"row-{s['id']}-{u['n']}" if u else f"h-{s['id']}-{bi}")
-                elif rule["kind"] == "cell" and b["type"] == "table":
-                    for ri, row in enumerate(b["rows"]):
-                        m = re.search(rule["text"], (row[0] if row else "").strip().strip("`"))
-                        u = unit_at.get((s["id"], bi, ri, None))
-                        if m and u:
-                            seen[m.group(1)] = seen.get(m.group(1), 0) + 1
-                            where.setdefault(m.group(1), f"row-{s['id']}-{u['n']}")
-    where = {k: v for k, v in where.items() if seen.get(k, 0) == 1}
+
+    def define(rules: list[dict]) -> dict[str, str]:
+        """ID → anchor for what these rules define; an ID defined twice (two "P1" stories) is
+        ambiguous and gets no link."""
+        where: dict[str, str] = {}
+        seen: dict[str, int] = {}
+        for s in page["sections"]:
+            for rule in rules:
+                if not _rule_applies(rule, s):
+                    continue
+                for bi, b in enumerate(s["blocks"]):
+                    if rule["kind"] in ("h", "p") and b["type"] == rule["kind"] and (m := re.search(rule["text"], b["text"])):
+                        u = unit_at.get((s["id"], bi, None, None))
+                        seen[m.group(1)] = seen.get(m.group(1), 0) + 1
+                        where.setdefault(m.group(1), f"row-{s['id']}-{u['n']}" if u else f"h-{s['id']}-{bi}")
+                    elif rule["kind"] == "li" and b["type"] in ("ol", "ul"):
+                        for ii, it in enumerate(b["items"]):
+                            m = re.search(rule["text"], it["text"])
+                            u = unit_at.get((s["id"], bi, None, ii))
+                            if m and u:
+                                seen[m.group(1)] = seen.get(m.group(1), 0) + 1
+                                where.setdefault(m.group(1), f"row-{s['id']}-{u['n']}")
+                    elif rule["kind"] == "cell" and b["type"] == "table":
+                        for ri, row in enumerate(b["rows"]):
+                            m = re.search(rule["text"], (row[0] if row else "").strip().strip("`"))
+                            u = unit_at.get((s["id"], bi, ri, None))
+                            if m and u:
+                                seen[m.group(1)] = seen.get(m.group(1), 0) + 1
+                                where.setdefault(m.group(1), f"row-{s['id']}-{u['n']}")
+        return {k: v for k, v in where.items() if seen.get(k, 0) == 1}
+
+    # A `fallback` rule defines only what no other rule does: a requirement written both as a criterion
+    # (`**DT-01** WHEN ...`) and in a Requirement Traceability row links to the criterion.
+    where = define([r for r in id_rules if not r.get("fallback")])
+    where.update({k: v for k, v in define([r for r in id_rules if r.get("fallback")]).items() if k not in where})
     cov: dict[str, list] = {}
     if covers:
         by = [x.split(":") for x in covers.get("by", [])]
@@ -325,7 +360,7 @@ def xrefs(page: dict, info: dict, units: dict) -> tuple[dict, dict]:
             for sid, us in units.items():
                 s = secs[sid]
                 for u in us:
-                    if [s.get("tab"), u["kind"]] in by and word.search(json.dumps(unit_text(s, u), ensure_ascii=False)):
+                    if [s.get("tab"), u["kind"]] in by and word.search(with_ranges(json.dumps(unit_text(s, u), ensure_ascii=False))):
                         cov.setdefault(rid, []).append([u.get("cite") or f"{s['name']} #{u['n']}", f"row-{sid}-{u['n']}"])
     return where, cov
 

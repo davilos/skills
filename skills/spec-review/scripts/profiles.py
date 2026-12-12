@@ -73,12 +73,26 @@ def driven_files(folder: Path) -> dict[str, bool]:
     return {name: _matches(folder / name, rule) for name, rule in prof["detect"]["files"].items() if (folder / name).is_file()}
 
 
+# 5.x adds sections no earlier spec has (`## Must never`, `## External behavior`, `## Answers`), lists
+# slices in tasks.md and writes `**Reviewed**:` in design.md. Criteria that start with their ID are
+# not a sign: specs written by hand under 3.x and 4.x already do that.
+DRIVEN_5 = {
+    "spec.md": re.compile(r"^##\s+(?:Must never|External behavior|Answers)\s*$", re.M),
+    "tasks.md": re.compile(r"^##\s+Slices\s*$|^###\s+S\d+\s*:", re.M),
+    "design.md": re.compile(r"^\*\*Reviewed\*\*:", re.M),
+}
+
+
 def driven_version(folder: Path) -> str:
-    """4.x writes `**Approved**:` in spec.md and tasks.md and names the Verifier's report verification.md."""
+    """3.x names the Verifier's report validation.md; 5.x writes the sections in DRIVEN_5; 4.x writes
+    `**Approved**:` in spec.md and tasks.md and names the report verification.md."""
+    if (folder / "validation.md").is_file() and not (folder / "verification.md").is_file():
+        return "3.x"
+    if any((folder / name).is_file() and rx.search((folder / name).read_text(encoding="utf-8"))
+           for name, rx in DRIVEN_5.items()):
+        return "5.x"
     if (folder / "verification.md").is_file():
         return "4.x"
-    if (folder / "validation.md").is_file():
-        return "3.x"
     for name in ("spec.md", "tasks.md"):
         p = folder / name
         if p.is_file() and re.search(r"^\*\*Approved\*\*:", p.read_text(encoding="utf-8"), re.M):
@@ -93,7 +107,7 @@ def driven_tabs(folder: Path) -> list[dict]:
     version = driven_version(folder)
     tabs = []
     for t in prof["tabs"]:
-        if version not in t.get("versions", ["3.x", "4.x"]):
+        if version not in t.get("versions", ["3.x", "4.x", "5.x"]):
             continue
         exists = (folder / t["file"]).is_file()
         if exists or t.get("expected"):

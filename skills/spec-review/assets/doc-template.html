@@ -756,10 +756,7 @@ var STATE = __STATE_JSON__;
     }).join("") + (rows ? "<col>" : "") + "</colgroup>" : "";
     var sid = rows && ROW_OF[rows[0].key] ? ROW_OF[rows[0].key].sid : "";
     function num(x) { return rowNum(x); }
-    function covers(c) {
-      var id = String(c || "").trim().replace(/^`|`$/g, ""), list = COVERS[id];
-      return list && list.length ? '<span class="covers">' + esc(L.coveredBy) + list.map(function (u) { return '<a class="xref" href="#' + esc(u[1]) + '">' + esc(u[0]) + "</a>"; }).join("") + "</span>" : "";
-    }
+    function covers(c) { return coversOf(String(c || "").trim().replace(/^`|`$/g, "")); }
     return '<div class="tbl"><table>' + cols + "<thead><tr>" + (rows && !reuse ? '<th class="narrow">#</th>' : "") +
       head.map(function (c, i) { return "<th" + narrow[i] + ">" + md(c) + "</th>"; }).join("") + (rows ? '<th class="narrow">' + L.reviewCol + "</th>" : "") + "</tr></thead><tbody>" +
       b.rows.map(function (r, ri) {
@@ -776,16 +773,22 @@ var STATE = __STATE_JSON__;
     if (!list.length) return null;
     return list.slice().sort(function (p, q) { return p.r - q.r; }).map(function (x) { return { key: x.key, n: x.n, cite: x.cite }; });
   }
+  /* The units whose text cites a requirement ID ("cited by S1 C2"), under the cell or item that defines it. */
+  function coversOf(id) {
+    var list = COVERS[id];
+    return list && list.length ? '<span class="covers">' + esc(L.coveredBy) + list.map(function (u) { return '<a class="xref" href="#' + esc(u[1]) + '">' + esc(u[0]) + "</a>"; }).join("") + "</span>" : "";
+  }
   function listHtml(b, units, sid) {
     var tag = b.type === "ol" ? "ol" : "ul", at = {};
     (units || []).forEach(function (x) { at[x.i] = x; });
     var start = b.type === "ol" && b.items.length && b.items[0].n !== 1 ? ' start="' + esc(b.items[0].n) + '"' : "";
     return "<" + tag + ' class="list"' + start + ">" + b.items.map(function (it, ii) {
-      var x = at[ii], self = x ? "row-" + sid + "-" + x.n : null;
+      var x = at[ii], self = x ? "row-" + sid + "-" + x.n : null, lead;
       var box = typeof it.task === "boolean" ? '<input type="checkbox" disabled' + (it.task ? " checked" : "") + "> " : "";
       var cls = (box ? "task" : "") + (x ? (box ? " " : "") + "row-t row-li" : "");
       return "<li" + (cls ? ' class="' + cls + '"' : "") + (x ? ' id="' + esc(self) + '"' : "") + (b.type === "ol" ? ' value="' + esc(it.n) + '"' : "") + ">" + box + md(it.text, self) +
         (x ? '<span class="rv-inline">' + rowNum(x) + rowSlot(x.key) + "</span>" + acFlag(x.key) : "") +
+        (x && (lead = /^[*`]*([A-Z][A-Z0-9]*-\d+)\b/.exec(it.text)) && XREF[lead[1]] === self ? coversOf(lead[1]) : "") +
         (it.sub || []).map(function (sub) {
           // Inside an item: nested lists, and a fenced code block with the paragraphs after it.
           if (sub.type === "code") return '<div class="code-box">' + (sub.lang ? '<span class="code-lang">' + esc(sub.lang) + "</span>" : "") + '<pre class="code">' + esc(sub.text) + "</pre></div>";
