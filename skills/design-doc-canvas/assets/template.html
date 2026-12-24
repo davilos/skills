@@ -1,0 +1,195 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+:root {
+  --bg: #fff; --soft: #f6f7f9; --fg: #11141a; --fg2: #353b47; --muted: #5d6471; --line: #e4e7ec;
+  --accent: #3b4fd8; --accent-soft: #eef0fd; --warn: #8f5600; --warn-soft: #fcf1de; --ok: #157347; --ok-soft: #e6f4ec;
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif; --mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1013; --soft: #15181d; --fg: #e9ebef; --fg2: #c3c8d1; --muted: #9098a6; --line: #2a2f38;
+  --accent: #8e9bff; --accent-soft: #1c2140; --warn: #e3ab4a; --warn-soft: #2e2412; --ok: #55c58f; --ok-soft: #12291e; color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #0e1013; --soft: #15181d; --fg: #e9ebef; --fg2: #c3c8d1; --muted: #9098a6; --line: #2a2f38;
+  --accent: #8e9bff; --accent-soft: #1c2140; --warn: #e3ab4a; --warn-soft: #2e2412; --ok: #55c58f; --ok-soft: #12291e; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.6 var(--font); }
+header, main { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+header { padding-top: 32px; padding-bottom: 20px; }
+h1 { font-size: 28px; line-height: 1.2; letter-spacing: -.02em; margin: 0 0 6px; text-wrap: balance; }
+h2 { font-size: 20px; margin: 40px 0 8px; }
+h3 { font-size: 16px; line-height: 1.4; margin: 0; }
+p { margin: 6px 0 0; max-width: 76ch; }
+a { color: var(--accent); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code, pre { font-family: var(--mono); font-size: 13px; }
+:not(pre) > code { background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; overflow-wrap: anywhere; }
+pre { margin: 0; padding: 12px 14px; overflow: auto; max-height: 460px; line-height: 1.55; tab-size: 2; }
+.meta, .src, .empty { color: var(--muted); font-size: 13px; }
+.meta, .src { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.src span + span::before { content: "· "; }
+.bar { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
+.bar > div { max-width: 1120px; margin: 0 auto; padding: 0 20px; display: flex; gap: 20px; align-items: center; }
+[role="tablist"] { display: flex; gap: 20px; overflow-x: auto; flex: 1; }
+[role="tab"] { padding: 12px 0; white-space: nowrap; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; font-size: 14px; font-weight: 550; }
+[role="tab"]:hover { color: var(--fg); }
+[role="tab"]:focus-visible { outline-offset: -2px; }
+[role="tab"][aria-selected="true"] { color: var(--fg); border-color: var(--accent); }
+.count { margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: var(--warn-soft); color: var(--warn); font-size: 12px; }
+#q { width: 170px; padding: 6px 10px; font: 13px var(--font); color: var(--fg); background: var(--soft); border: 1px solid var(--line); border-radius: 6px; }
+main { padding-top: 24px; padding-bottom: 96px; }
+.print-title + section > h2 { margin-top: 8px; }
+.print-title { display: none; }
+.status, .alert { padding: 10px 14px; border-radius: 6px; background: var(--soft); max-width: none; margin: 0 0 8px; }
+.alert { background: var(--warn-soft); color: var(--warn); }
+.alert a { color: inherit; }
+.alert.ok { background: var(--ok-soft); color: var(--ok); }
+.leads { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px 40px; margin-top: 24px; }
+.item { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 4px 16px; padding: 18px 0; border-top: 1px solid var(--line); scroll-margin-top: 56px; }
+.item.wide { display: block; }
+.item.hit { background: var(--accent-soft); box-shadow: 0 0 0 10px var(--accent-soft); }
+.id { font: 600 12px/1.6 var(--mono); color: var(--accent); }
+.copy-id { background: none; border: 0; padding: 2px 0; text-align: left; align-self: start; cursor: pointer; }
+.copy-id:hover { text-decoration: underline; }
+.rel { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13px; color: var(--muted); }
+.rel .id { margin-left: 6px; }
+.tag, .origin { margin-left: 8px; padding: 1px 7px; border-radius: 4px; background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.tag.warn { background: var(--warn-soft); color: var(--warn); }
+.origin { margin: 0; }
+.origin[data-origin="spike"], .origin[data-origin="repo"] { background: var(--ok-soft); color: var(--ok); }
+.ex { margin: 14px 0 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.ex figcaption { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 7px 14px; background: var(--soft); border-bottom: 1px solid var(--line); font-size: 13px; }
+.ex .path { font: 12px var(--mono); color: var(--muted); overflow-wrap: anywhere; flex: 1; }
+.ex img { display: block; max-width: 100%; }
+.copy { font: 12px var(--font); color: var(--fg2); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+.scroll { overflow-x: auto; margin-top: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 6px 14px 6px 0; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-size: 12.5px; font-weight: 550; }
+.mmd { margin-top: 12px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.draw { overflow: auto; padding: 16px; max-height: 80vh; cursor: zoom-in; }
+.draw svg { display: block; margin: 0 auto; }
+.draw.fit svg { max-width: 100% !important; height: auto; }
+.draw:not(.fit) { cursor: zoom-out; }
+.mmd summary { padding: 6px 14px; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+.mmd .note { padding: 8px 14px; margin: 0; color: var(--warn); background: var(--warn-soft); font-size: 13px; max-width: none; }
+dl { margin: 0; }
+.term { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+dt { font-weight: 600; } dd { margin: 0; } dd p:first-child { margin-top: 0; }
+@media (max-width: 700px) {
+  .item, .term { grid-template-columns: minmax(0, 1fr); }
+  .bar > div { flex-wrap: wrap; gap: 0 20px; } [role="tablist"] { flex-basis: 100%; } #q { width: 100%; margin-bottom: 10px; }
+}
+@media print { .bar, .copy { display: none; } .panel[hidden] { display: block !important; } .print-title { display: block; font-size: 24px; } pre { max-height: none; white-space: pre-wrap; } }
+</style>
+<header><h1>{{TITLE}}</h1><p class="meta">{{META}}</p></header>
+<div class="bar"><div><nav role="tablist" aria-label="Abas do canvas">{{TABS}}</nav><input id="q" type="search" placeholder="Filtrar" aria-label="Filtrar itens em todas as abas"></div></div>
+<main>{{PANELS}}<p id="none" class="empty" hidden>Nenhum item desta aba combina com o filtro.</p></main>
+<script type="application/json" id="canvas-state">{{STATE}}</script>
+<script>
+(function () {
+  "use strict";
+  var all = function (s, el) { return [].slice.call((el || document).querySelectorAll(s)); };
+  var tabs = all('[role="tab"]'), panels = all(".panel"), q = document.getElementById("q"), current;
+
+  // ---------- tabs and links between IDs ----------
+  function open(tab) {
+    current = tab;
+    tabs.forEach(function (t) { var on = t === tab; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; });
+    panels.forEach(function (p) { p.hidden = p.id !== tab.getAttribute("aria-controls"); });
+    filter();
+    draw();
+  }
+  function go() {
+    var el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    all(".hit").forEach(function (h) { h.classList.remove("hit"); });
+    if (!el || el.getAttribute("role") === "tab") { open(el || tabs[0]); window.scrollTo(0, 0); return; }
+    var panel = el.closest(".panel");
+    if (!panel) return open(tabs[0]);
+    if (el.hidden) q.value = "";
+    open(document.getElementById(panel.getAttribute("aria-labelledby")));
+    if (el.classList.contains("item")) el.classList.add("hit");
+    el.scrollIntoView();
+  }
+  window.addEventListener("hashchange", go);
+  document.querySelector('[role="tablist"]').addEventListener("keydown", function (e) {
+    var step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    var next = tabs[(tabs.indexOf(current) + step + tabs.length) % tabs.length];
+    location.hash = next.id; next.focus();
+  });
+
+  // ---------- filter ----------
+  function filter() {
+    var term = q.value.trim().toLowerCase(), panel = document.getElementById(current.getAttribute("aria-controls")), shown = 0;
+    all(".item, .term, .lead").forEach(function (el) {
+      el.hidden = !!term && el.textContent.toLowerCase().indexOf(term) === -1;
+      if (!el.hidden && panel.contains(el)) shown++;
+    });
+    document.getElementById("none").hidden = !term || shown > 0;
+  }
+  q.addEventListener("input", filter);
+
+  // ---------- copy ----------
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest(".copy, .copy-id");
+    if (b) {
+      var label = b.textContent, text = b.matches(".copy-id") ? label : b.closest(".ex").querySelector("pre").textContent;
+      if (b.dataset.busy || !navigator.clipboard) return;
+      navigator.clipboard.writeText(text).then(function () {
+        b.dataset.busy = 1; b.textContent = "Copiado";
+        setTimeout(function () { b.textContent = label; delete b.dataset.busy; }, 1200);
+      }, function () {});
+      return;
+    }
+    var d = e.target.closest(".draw");
+    if (d) d.classList.toggle("fit");
+  });
+
+  // ---------- diagrams: drawn when their tab opens; the source stays when Mermaid is missing or fails ----------
+  var SRC = "https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js", loading, queue = Promise.resolve(), n = 0;
+  function load() {
+    return loading = loading || new Promise(function (ok, no) {
+      var s = document.createElement("script");
+      s.src = SRC; s.onload = function () { ok(window.mermaid); }; s.onerror = function () { no(new Error("sem acesso a " + SRC)); };
+      document.head.appendChild(s);
+    });
+  }
+  function dark() {
+    var t = document.documentElement.dataset.theme;
+    return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  }
+  function draw() {
+    all(".panel:not([hidden]) .mmd:not([data-done])").forEach(function (fig) {
+      fig.dataset.done = 1;
+      queue = queue.then(load).then(function (m) {
+        // a hidden panel has no size to measure labels with: leave it for when its tab opens again
+        if (fig.closest("[hidden]")) { delete fig.dataset.done; return; }
+        m.initialize({ startOnLoad: false, securityLevel: "strict", suppressErrorRendering: true, theme: dark() ? "dark" : "neutral",
+          sequence: { useMaxWidth: false }, flowchart: { useMaxWidth: false }, state: { useMaxWidth: false }, er: { useMaxWidth: false } });
+        return m.render("mmd-" + (++n), fig.querySelector("pre").textContent).then(function (r) {
+          var box = fig.querySelector(".draw");
+          box.innerHTML = r.svg; box.hidden = false; box.classList.add("fit");
+          fig.querySelector("details").open = false; fig.querySelector(".note").hidden = true;
+        });
+      }).catch(function (e) {
+        var note = fig.querySelector(".note");
+        note.textContent = "Diagrama não desenhado: " + String(e && e.message || e).split("\n")[0]; note.hidden = false;
+        fig.dataset.failed = 1;
+      });
+    });
+  }
+  function redraw() { all(".mmd[data-done]").forEach(function (f) { delete f.dataset.done; }); draw(); }
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
+  new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  go();
+})();
+</script>
